@@ -148,3 +148,7 @@ El diseño se guarda en `%USERPROFILE%\.edeskx\config.json`. Para desinstalar: r
 
 `compilar.cmd` (necesita el SDK de .NET 10). Autoprueba: `app\EDeskX.exe --selftest <carpeta> [Inferior|Izquierda|Superior|Derecha|Plantillas|Bandeja]`;
 las partes son independientes y se pueden lanzar a la vez. `Bandeja` necesita EDeskX desactivado.
+
+## Licencia
+
+[MIT](LICENSE). El cristal líquido (`src/Glass.cs` y `src/glass.hlsl`) está adaptado de [Monix](https://github.com/Romezzn/Monix), también MIT.
