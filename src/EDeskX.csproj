@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>edeskx.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WPF0001;CA1416</NoWarn>
+    <Version>0.1.0</Version>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="edeskx.ico" />
+    <EmbeddedResource Include="glass.hlsl" LogicalName="glass.hlsl" />
+    <EmbeddedResource Include="warp.hlsl" LogicalName="warp.hlsl" />
+    <Using Include="System.Windows" />
+    <Using Include="System.Windows.Controls" />
+    <Using Include="System.Windows.Media" />
+    <Using Include="System.IO" />
+    <Using Include="System.Windows.Documents.TextElement" Alias="TextElement" />
+  </ItemGroup>
+</Project>
