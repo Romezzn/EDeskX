@@ -130,7 +130,7 @@ public static class Tracker
     public static bool Matches(Pin p, Win w) =>
         (p.Aumid != "" && p.Aumid.Equals(w.Aumid, StringComparison.OrdinalIgnoreCase)) ||
         (p.Exe != "" && Path.GetFileName(p.Exe).Equals(w.ExeName, StringComparison.OrdinalIgnoreCase));
-    public static void Activate(IntPtr h) { if (Native.IsIconic(h)) { if (WindowFx.Restore(h)) return; Native.ShowWindowAsync(h, 9); } Native.SetForegroundWindow(h); }
+    public static void Activate(IntPtr h) { if (Native.IsIconic(h)) { if (WindowFx.Restore(h)) return; Native.Restore(h); } Native.SetForegroundWindow(h); }
 }
 
 /// <summary>Iconos en alta resolución, cargados en segundo plano y cacheados.</summary>

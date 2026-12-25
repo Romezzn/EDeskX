@@ -19,6 +19,13 @@ public static class SelfTest
         if (part == "PreviasInvitado") { await SelfTestPreviews.Guest(); return 0; }
         if (part == "AvisosInvitado") { await SelfTestBadges.Guest(); return 0; }
         if (part is "FinalizarInvitado" or "FinalizarHijo") { await SelfTestKiller.Guest(dir, part == "FinalizarHijo"); return 0; }
+        if (part == "SinPermiso")
+        {
+            // Lo lanza un proceso con menos permisos que la ventana (EDESKX_VENTANA), igual que EDeskX frente a un programa de administrador.
+            var h = nint.Parse(Environment.GetEnvironmentVariable("EDESKX_VENTANA")!); async Task<bool> Is(Func<bool> f) { for (int i = 0; i < 40; i++) { if (f()) return true; await Task.Delay(25); } return false; }
+            Console.WriteLine($"rechazada la orden normal: {!Native.ShowWindowAsync(h, 9)}"); Native.Restore(h); Console.WriteLine($"recuperar: {await Is(() => !Native.IsIconic(h))}"); Native.Minimize(h); Console.WriteLine($"esconder: {await Is(() => Native.IsIconic(h))}");
+            WindowFx.Restore(h); Tracker.Activate(h); Console.WriteLine($"desde el dock: {await Is(() => !Native.IsIconic(h))}"); Native.Close(h); Console.WriteLine($"cerrar: {await Is(() => !Native.IsWindowVisible(h))}"); Console.Out.Flush(); return 0;
+        }
         Manager.C = new Config();
         var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowActivated = false, ShowInTaskbar = false, Left = -20000, Top = -20000, Width = 1720, Height = 720, Background = Ui.Brush("#FF2A4365"), WindowStartupLocation = WindowStartupLocation.Manual };
         Native.CursorOverride = new POINT { X = -30000, Y = -30000 }; w.Show();

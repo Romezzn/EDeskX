@@ -36,6 +36,14 @@ public static class Native
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
     [DllImport("user32")] public static extern bool ShowWindow(IntPtr h, int c);
     [DllImport("user32")] public static extern bool ShowWindowAsync(IntPtr h, int c);
+    /// <summary>
+    /// Esconder o recuperar la ventana de otro programa. En las de un programa abierto como administrador, Windows rechaza ShowWindow y WM_CLOSE de quien
+    /// no lo es, pero sí admite las órdenes del menú de la ventana. Una que su programa ha ocultado (cerrada a la bandeja) no se toca: mostrarla aquí
+    /// dejaría en el dock una ventana que para él ya no existe.
+    /// </summary>
+    public static void Minimize(IntPtr h) { if (IsWindowVisible(h) && !ShowWindowAsync(h, 6) && !IsIconic(h)) PostMessage(h, 0x112, 0xF020, 0); }
+    public static void Restore(IntPtr h) { if (IsWindowVisible(h) && !ShowWindowAsync(h, 9) && IsIconic(h)) PostMessage(h, 0x112, 0xF120, 0); }
+    public static void Close(IntPtr h) { if (!PostMessage(h, 0x10, 0, 0)) PostMessage(h, 0x112, 0xF060, 0); }
     [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32")] public static extern bool IsZoomed(IntPtr h);

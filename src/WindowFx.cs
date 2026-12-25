@@ -42,7 +42,7 @@ public static unsafe class WindowFx
     }
     public static void Stop() { var t = thread; if (t == null) return; stop = true; SetEvent(wake); t.Join(1500); thread = null; }
     /// <summary>Esconder desde el dock: la animación se pone delante antes de minimizar, así no hay ni un parpadeo.</summary>
-    public static void Minimize(IntPtr h) { if (!On || hide == HideFx.Ninguno) { Native.ShowWindowAsync(h, 6); return; } asked.Enqueue((h, false)); SetEvent(wake); }
+    public static void Minimize(IntPtr h) { if (!On || hide == HideFx.Ninguno) { Native.Minimize(h); return; } asked.Enqueue((h, false)); SetEvent(wake); }
     /// <summary>Recuperar desde el dock: se anima la última imagen de la ventana y la real aparece al llegar a su sitio.</summary>
     public static bool Restore(IntPtr h) { if (!On || hide == HideFx.Ninguno || !bounds.ContainsKey(h)) return false; asked.Enqueue((h, true)); SetEvent(wake); return true; }
     /// <summary>Lo llama el vigilante (y el arranque) por si algo quedó oculto.</summary>
@@ -133,13 +133,13 @@ public static unsafe class WindowFx
 
     static void Start(IntPtr h, bool appear, bool before = false, bool fresh = false)
     {
-        if (anims.Find(x => x.H == h) is { } old) { if (before && appear) { old.In = true; if (!old.Held) old.Late = true; } else if (before) { old.In = false; old.Late = false; if (old.Held) { Hold(h, false); old.Held = false; } Native.ShowWindowAsync(h, 6); } return; }
+        if (anims.Find(x => x.H == h) is { } old) { if (before && appear) { old.In = true; if (!old.Held) old.Late = true; } else if (before) { old.In = false; old.Late = false; if (old.Held) { Hold(h, false); old.Held = false; } Native.Minimize(h); } return; }
         if (anims.Count >= 4) { if (before) Now(h, appear); return; }
         var a = new Anim { H = h, In = appear, Q = appear ? 1 : 0, Born = Stopwatch.GetTimestamp(), Genie = fresh ? show == ShowFx.Genio : hide == HideFx.Genio, Ms = fresh && show == ShowFx.Crecer ? ms * .85 : ms };
         if (appear && before) { a.Late = true; bounds.TryGetValue(h, out a.Rect); }
         else if (appear) { a.Rect = Bounds(h); if (!(a.Held = Hold(h, true))) return; }
         else if (before) Note(h);
-        if (!appear && !bounds.TryGetValue(h, out a.Rect)) { if (before) Native.ShowWindowAsync(h, 6); return; }
+        if (!appear && !bounds.TryGetValue(h, out a.Rect)) { if (before) Native.Minimize(h); return; }
         anims.Add(a); Played++;
         // El icono lo conoce el hilo de la interfaz.
         a.Ask = Application.Current?.Dispatcher.InvokeAsync(() => Where(h), System.Windows.Threading.DispatcherPriority.Send).Task ?? Task.FromResult<DockSpot>(null);
@@ -150,7 +150,7 @@ public static unsafe class WindowFx
         a.W = Warp.Open(h, appear ? a.Late : !before); if (a.W != null && (appear ? a.Late : !before) && a.Rect.W < a.Mon.W - 2) a.W.Radius = (float)(8 * Scale(a.Mon));
     }
     static double Scale(RECT mon) => Native.Monitors().FirstOrDefault(m => m.Bounds.Equals(mon))?.Scale ?? 1;
-    static void Now(IntPtr h, bool appear) { Native.ShowWindowAsync(h, appear ? 9 : 6); if (appear) Native.SetForegroundWindow(h); }
+    static void Now(IntPtr h, bool appear) { if (!appear) { Native.Minimize(h); return; } if (!Native.IsWindowVisible(h)) return; Native.Restore(h); Native.SetForegroundWindow(h); }
     static RECT Screen(RECT r) { int x = r.L + r.W / 2, y = r.T + r.H / 2; var l = Native.Monitors(); return (l.FirstOrDefault(m => x >= m.Bounds.L && x < m.Bounds.R && y >= m.Bounds.T && y < m.Bounds.B) ?? l.FirstOrDefault(m => m.Primary) ?? l[0]).Bounds; }
 
     /// <summary>Un fotograma. Q va de 0 (la ventana en su sitio) a 1 (dentro del dock).</summary>
@@ -166,7 +166,7 @@ public static unsafe class WindowFx
             if (a.Spot != null) SetWindowPos(a.Over, a.Spot.Under, 0, 0, 0, 0, 0x13);
         }
         if (a.W != null) try { if (!a.W.Pull()) { if (age < 160) return true; a.W.Dispose(); a.W = null; } } catch (Exception e) { Log.Write("Animación: " + e.Message); a.W.Dispose(); a.W = null; }
-        if (a.Ask6) { a.Ask6 = false; a.Wait = true; a.Born = Stopwatch.GetTimestamp(); Native.ShowWindowAsync(a.H, 6); return true; }
+        if (a.Ask6) { a.Ask6 = false; a.Wait = true; a.Born = Stopwatch.GetTimestamp(); Native.Minimize(a.H); return true; }
         if (a.Wait) { if (Native.IsIconic(a.H) == a.In && age < 250) return true; a.Wait = false; }
         if (a.In && !Native.IsIconic(a.H) && Bounds(a.H) is { W: > 40, H: > 20 } r)
         {

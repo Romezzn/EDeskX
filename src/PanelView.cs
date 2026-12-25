@@ -490,7 +490,7 @@ public class PanelView : Grid
                     m.Items.Add(Ui.Item("Quitar del dock", () => { w.Pins.Remove(p); Manager.ConfigEdited(); }));
                 }
                 if (w.Badge != BadgeStyle.Ninguno) { var k = Badges.Key(p, wl); bool off = w.Muted.Contains(k); m.Items.Add(Ui.Item(off ? "Volver a mostrar sus avisos" : "Silenciar sus avisos", () => { if (!w.Muted.Remove(k)) w.Muted.Add(k); Manager.ConfigEdited(); })); }
-                if (wl.Count > 0) m.Items.Add(Ui.Item(wl.Count == 1 ? "Cerrar ventana" : $"Cerrar las {wl.Count} ventanas", () => { foreach (var x in wl) Native.PostMessage(x.H, 0x10, 0, 0); }));
+                if (wl.Count > 0) m.Items.Add(Ui.Item(wl.Count == 1 ? "Cerrar ventana" : $"Cerrar las {wl.Count} ventanas", () => { foreach (var x in wl) Native.Close(x.H); }));
                 var procs = Killer.Of(p, wl);
                 if (procs.Count > 0) m.Items.Add(Ui.Item(procs.Count == 1 ? "Finalizar proceso" : $"Finalizar procesos ({procs.Count})", () => Killer.EndAndTell(p?.Name ?? Catalog.AppName(wl[0]), procs)));
                 m.Items.Add(new Separator()); m.Items.Add(Ui.Item("Editar diseño…", Edit));
