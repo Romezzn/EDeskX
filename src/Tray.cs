@@ -8,6 +8,8 @@ namespace EDeskX;
 public class TrayItem
 {
     public IntPtr Hwnd; public uint Uid, Callback, Version, Pid; public Guid Guid; public bool Hidden, ShowTip;
+    /// <summary>Se conoce por un cambio de dibujo, pero su alta no llegó aquí: falta saber a dónde mandarle los clics.</summary>
+    public bool Blind; public int Asked; public long Next;
     public BitmapSource Icon; public string Tip = "", Exe = ""; public RECT Rect;
     public string ExeName => Path.GetFileName(Exe).ToLowerInvariant();
 }
@@ -66,16 +68,17 @@ public static class Tray
         t.SetApartmentState(ApartmentState.STA); t.Start(); ready.Wait(3000);
         if (host == 0) { loop = null; return false; }
         // Pide a todas las apps que vuelvan a registrar su icono.
-        Announce(); return true;
+        rounds = 0; lost = false; round = Environment.TickCount64 + 1500; Announce(); return true;
     }
     /// <summary>
     /// Es el mismo aviso que da Windows al reiniciarse Explorer. A los programas de fondos animados no se les envía: viven dentro del escritorio y,
     /// al recibirlo, lo rehacen todo; Wallpaper Engine llegó a cerrarse por un fallo suyo al coincidir con un cambio de fondo.
     /// </summary>
-    static void Announce()
+    static int rounds = 99; static long round; static bool lost; static HashSet<string> first;
+    static void Announce(ICollection<uint> only = null)
     {
         uint m = Native.RegisterWindowMessage("TaskbarCreated"); var skip = Wallpapers();
-        Native.EnumWindows((h, _) => { Native.GetWindowThreadProcessId(h, out var pid); if (!skip.Contains(pid)) SendNotifyMessage(h, m, 0, 0); return true; }, 0);
+        Native.EnumWindows((h, _) => { Native.GetWindowThreadProcessId(h, out var pid); if (!skip.Contains(pid) && only?.Contains(pid) != false) SendNotifyMessage(h, m, 0, 0); return true; }, 0);
     }
     /// <summary>Procesos que dibujan el fondo: los que tienen una ventana dentro de la del escritorio, y Wallpaper Engine aunque aún no haya puesto ninguno.</summary>
     internal static HashSet<uint> Wallpapers()
@@ -90,7 +93,7 @@ public static class Tray
     {
         var l = loop; loop = null; if (l == null) return;
         l.BeginInvokeShutdown(DispatcherPriority.Send); if (!l.Thread.Join(2500)) Log.Write("Bandeja: el hilo no terminó a tiempo");
-        lock (gate) items.Clear();
+        lock (gate) items.Clear(); rounds = 99;
     }
     static void Create()
     {
@@ -116,9 +119,22 @@ public static class Tray
     {
         if (!IsWindow(explorer)) explorer = Native.ExplorerTray();
         var band = GetProp(explorer, "TaskbandHWND"); if (band != 0) SetProp(host, "TaskbandHWND", band);   // progreso e insignias siguen llegando a Windows
-        if (Native.FindWindow("Shell_TrayWnd", null) != host) Native.SetWindowPos(host, -1, 0, 0, 0, 0, 0x13);
+        if (Native.FindWindow("Shell_TrayWnd", null) != host) { lost = true; Native.SetWindowPos(host, -1, 0, 0, 0, 0, 0x13); }
         bool gone; lock (gate) gone = items.RemoveAll(i => !IsWindow(i.Hwnd)) > 0;
         if (gone) Raise();
+        // Mientras se coloca todo, la barra de Explorer pasa delante unos instantes y algunas altas acaban solo en ella. Se repite el aviso a quien no tenga
+        // ningún icono aquí: una vez siempre, y otras tres si la barra se ha vuelto a adelantar.
+        if (rounds < 4 && Environment.TickCount64 >= round)
+        {
+            HashSet<string> Names() { lock (gate) return [.. items.Select(i => i.ExeName)]; }
+            if (rounds == 0) first = Names(); if (rounds == 2) { var all = Names(); Log.Write($"Bandeja: {all.Count} programas con icono" + (all.Except(first).ToList() is { Count: > 0 } m ? "; a la segunda: " + string.Join(", ", m) : "")); }
+            if (rounds == 0 || lost) { var miss = new HashSet<uint>(); Native.EnumWindows((h, _) => { Native.GetWindowThreadProcessId(h, out var pid); miss.Add(pid); return true; }, 0); lock (gate) foreach (var i in items) miss.Remove(i.Pid); miss.Remove((uint)Environment.ProcessId); lost = false; Announce(miss); }
+            round = Environment.TickCount64 + 2500 * (1 << rounds++);
+        }
+        // De otros solo se oye un cambio de dibujo: también se les pide que repitan el alta.
+        List<uint> again = []; long now = Environment.TickCount64;
+        lock (gate) foreach (var i in items) if (i.Blind && i.Callback == 0 && i.Asked < 5 && now >= i.Next) { i.Asked++; i.Next = now + 1500 * (1 << i.Asked); again.Add(i.Pid); }
+        if (again.Count > 0) Announce(again);
     }
     static void Raise()
     {
@@ -195,7 +211,7 @@ public static class Tray
             if (isNew)
             {
                 if (!IsWindow(hwnd)) return false;
-                Native.GetWindowThreadProcessId(hwnd, out var pid); i = new TrayItem { Hwnd = hwnd, Uid = uid, Guid = g, Pid = pid, Exe = Tracker.ExeOf(pid) };
+                Native.GetWindowThreadProcessId(hwnd, out var pid); i = new TrayItem { Hwnd = hwnd, Uid = uid, Guid = g, Pid = pid, Exe = Tracker.ExeOf(pid), Blind = msg == 1 && (flags & 1) == 0, Next = Environment.TickCount64 + 1500 };
             }
             i.Hwnd = hwnd; i.Uid = uid;
             if ((flags & 1) != 0) i.Callback = U(16);
